@@ -73,3 +73,70 @@ test('groups ordered media without losing first-seen Spotify artist order', func
 test('escapes every HTML metacharacter used by managed content', function () {
   assert.equal(model.escapeHtml('<a title="x">Tom & \'Nazlı\'</a>'), '&lt;a title=&quot;x&quot;&gt;Tom &amp; &#39;Nazlı&#39;&lt;/a&gt;');
 });
+
+// The series filter row was a hardcoded list, so a series typed into the
+// studio got no button and its works were only reachable under "All".
+// Derived from the works instead, the way the year filter already works.
+function works(/* ...series */) {
+  return Array.prototype.slice.call(arguments).map(function (s, i) {
+    return { id: 'w' + i, series: s };
+  });
+}
+
+test('seriesOrder keeps the established series in their curated order', function () {
+  assert.deepEqual(
+    model.seriesOrder(works('Stone Hills', 'Monsters', 'Evolution')),
+    ['All', 'Monsters', 'Evolution', 'Stone Hills']);
+});
+
+test('seriesOrder appends a new series after the established ones', function () {
+  assert.deepEqual(
+    model.seriesOrder(works('Monsters', 'Portraits')),
+    ['All', 'Monsters', 'Portraits']);
+});
+
+test('seriesOrder sorts several new series alphabetically among themselves', function () {
+  assert.deepEqual(
+    model.seriesOrder(works('Winter', 'Monsters', 'Drawings', 'Portraits')),
+    ['All', 'Monsters', 'Drawings', 'Portraits', 'Winter']);
+});
+
+test('seriesOrder drops an established series once nothing uses it', function () {
+  assert.deepEqual(
+    model.seriesOrder(works('Monsters', 'Stone Hills')),
+    ['All', 'Monsters', 'Stone Hills']);
+});
+
+// The database already carries data-entry slips like a trailing space, so an
+// untrimmed value must not split one series into two buttons.
+test('seriesOrder trims and de-duplicates', function () {
+  assert.deepEqual(
+    model.seriesOrder(works('Monsters', 'Monsters ', ' Monsters')),
+    ['All', 'Monsters']);
+});
+
+test('seriesOrder ignores works with no series', function () {
+  assert.deepEqual(
+    model.seriesOrder(works('Monsters', '', null, undefined)),
+    ['All', 'Monsters']);
+});
+
+test('seriesOrder returns just All for an empty archive', function () {
+  assert.deepEqual(model.seriesOrder([]), ['All']);
+  assert.deepEqual(model.seriesOrder(null), ['All']);
+});
+
+test('seriesOrder is case-sensitive about distinct names', function () {
+  assert.deepEqual(
+    model.seriesOrder(works('Monsters', 'monsters')),
+    ['All', 'Monsters', 'monsters']);
+});
+
+// The filter button is built from the trimmed name, so the work itself must
+// carry the trimmed name too or clicking "Monsters" would not match a work
+// saved as "Monsters ".
+test('normalizeArtwork trims the series name', function () {
+  var work = model.normalizeArtwork({ id: 'a', series: ' Monsters ', storage_path: 'artworks/a.jpg' },
+    function (p) { return '/' + p; });
+  assert.equal(work.series, 'Monsters');
+});

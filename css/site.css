@@ -1519,6 +1519,14 @@ textarea.field__input { resize: vertical; }
   gap: 16px 24px;
 }
 .lightbox__actions { display: flex; flex-wrap: wrap; gap: 14px; }
+.lightbox__note {
+  color: var(--mute);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 10px;
+}
+.lightbox__error { color: var(--red); font-size: 13px; }
+.field__req { color: var(--red); }
 .lightbox__done { margin-inline-start: auto; }
 
 /* ---------- motion preferences ---------- */

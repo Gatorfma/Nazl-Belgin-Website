@@ -70,8 +70,6 @@
     { src: '/art/stone-hills-1900.jpg', title: '', year: null, series: 'Stone Hills', medium: '', dims: '', ratio: '2000 / 1588' }
   ];
 
-  var SERIES_ORDER = ['All', 'Monsters', 'Evolution', 'Stone Hills'];
-
   function buildWorks() {
     return FALLBACK_CATALOGUE.map(function (r, i) {
       return assign({}, r, { id: 'w' + i });
@@ -126,11 +124,6 @@
           : 'Untitled painting' + (w.series ? ', ' + w.series + ' series' : ''));
   }
 
-  function titleFromFile(name) {
-    var base = String(name).replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
-    return base ? base.charAt(0).toUpperCase() + base.slice(1) : 'Untitled';
-  }
-
   // Reads a File and returns an uploadable Blob plus its real dimensions.
   function readScaled(file, max) {
     return new Promise(function (resolve) {
@@ -168,8 +161,8 @@
     cv: [],
     slide: 0,
     series: 'All',
-    year: 'All',
     lbId: null,
+    draft: null,      // new uploads waiting for their details (see renderDraft)
     studio: false,
     managerOpen: false,
     managerSection: 'portrait',
@@ -263,13 +256,12 @@
   }
 
   function canDrag() {
-    return state.studio && state.series === 'All' && state.year === 'All';
+    return state.studio && state.series === 'All';
   }
 
   function visibleWorks() {
     return state.works.filter(function (w) {
-      return (state.series === 'All' || w.series === state.series) &&
-             (state.year === 'All' || String(w.year) === state.year);
+      return state.series === 'All' || w.series === state.series;
     });
   }
 
@@ -364,36 +356,20 @@
   /* ---------- filters ---------- */
 
   function renderFilters() {
-    // Undated works contribute no year — without the guard, String(null)
-    // would produce a literal "null" filter button.
-    var years = [];
-    state.works.forEach(function (w) {
-      if (!w.year) return;
-      var y = String(w.year);
-      if (years.indexOf(y) === -1) years.push(y);
-    });
-    years.sort(function (a, b) { return b.localeCompare(a); });
-
-    // A single known year makes the row pointless; it reappears on its own
-    // once the archive carries real dates.
-    $('year-group').hidden = years.length < 2;
-    if (years.length < 2 && state.year !== 'All') state.year = 'All';
+    // Derived from the works, so a series typed into the studio gets its own
+    // button and one that no longer has works loses it. If the selected
+    // series just disappeared (its last work was moved), fall back to All.
+    var series = window.NBContentModel.seriesOrder(state.works);
+    if (series.indexOf(state.series) === -1) state.series = 'All';
 
     // data-value keeps the stored English value so filtering is unaffected;
     // only the visible label is translated.
-    $('series-filters').innerHTML = SERIES_ORDER.map(function (s) {
+    $('series-filters').innerHTML = series.map(function (s) {
       var label = s === 'All' ? term('ui', 'All') : term('series', s);
       return '<button class="filter' + (state.series === s ? ' is-on' : '') +
              '" type="button" data-filter="series" data-value="' + esc(s) + '"' +
              (state.series === s ? ' aria-current="true"' : '') +
              '>' + esc(label) + '</button>';
-    }).join('');
-
-    $('year-filters').innerHTML = ['All'].concat(years).map(function (y) {
-      return '<button class="filter filter--num' + (state.year === y ? ' is-on' : '') +
-             '" type="button" data-filter="year" data-value="' + esc(y) + '"' +
-             (state.year === y ? ' aria-current="true"' : '') +
-             '>' + esc(y) + '</button>';
     }).join('');
   }
 
@@ -472,8 +448,160 @@
     return null;
   }
 
+  // Shared by the edit panel and the new-work form. Series is the one field a
+  // new work cannot go without: it decides which filter button shows it, and
+  // the datalist offers the existing names so a typo does not quietly start
+  // a new series.
+  function fieldsHtml(values, isDraft) {
+    return LB_FIELDS.map(function (f) {
+      var val = values[f.key] == null ? '' : String(values[f.key]);
+      var isSeries = f.key === 'series';
+      var req = isDraft && isSeries;
+      return '<label class="field">' +
+               '<span class="field__label">' + esc(f.label) +
+                 (req ? ' <span class="field__req" aria-hidden="true">*</span>' : '') + '</span>' +
+               '<input class="field__input" type="text" data-field="' + esc(f.key) + '"' +
+                 (f.key === 'year' ? ' inputmode="numeric" maxlength="4"' : '') +
+                 (isSeries ? ' list="series-options"' : '') +
+                 (req ? ' required aria-required="true"' : '') +
+                 ' value="' + esc(val) + '">' +
+             '</label>';
+    }).join('');
+  }
+
+  function fillSeriesOptions() {
+    $('series-options').innerHTML = window.NBContentModel.seriesOrder(state.works).slice(1)
+      .map(function (s) { return '<option value="' + esc(s) + '"></option>'; }).join('');
+  }
+
+  function setEditMode(isDraft) {
+    $('lb-draft-note').hidden = !isDraft;
+    $('lb-draft-actions').hidden = !isDraft;
+    $('lb-edit-actions').hidden = isDraft;
+    if (!isDraft) $('lb-draft-error').hidden = true;
+  }
+
+  // A new upload waits here, in the browser only, until its details are
+  // filled in and "Add work" is pressed. Nothing reaches storage or the
+  // database before that, so cancelling leaves no trace.
+  function renderDraft() {
+    var box = $('lightbox');
+    var d = state.draft;
+    var item = d.queue[0];
+
+    box.hidden = false;
+    document.body.style.overflow = 'hidden';
+    $('lightbox-meta').hidden = true;
+    $('lightbox-edit').hidden = false;
+    setEditMode(true);
+
+    // Re-renders (a content reload, a status change) must not wipe what has
+    // been typed, so the form is only rebuilt when the image changes.
+    if (d.rendered === item) return;
+    d.rendered = item;
+
+    $('lightbox-stage').innerHTML = '<img src="' + esc(item.url) + '" alt="New work preview">';
+    $('lb-draft-note').textContent = d.total > 1
+      ? 'New work ' + (d.total - d.queue.length + 1) + ' of ' + d.total + ' — fill in the details to add it'
+      : 'New work — fill in the details to add it';
+    $('lb-draft-error').hidden = true;
+    fillSeriesOptions();
+    $('lightbox-fields').innerHTML = fieldsHtml({}, true);
+    setDraftPending(false);
+    var first = $('lightbox-fields').querySelector('input');
+    if (first) first.focus();
+  }
+
+  function setDraftPending(pending) {
+    $('lb-draft-add').disabled = pending;
+    $('lb-draft-cancel').disabled = pending;
+    $('lb-draft-add').textContent = pending ? 'Adding…' : 'Add work';
+  }
+
+  function draftError(message, field) {
+    var el = $('lb-draft-error');
+    el.textContent = message;
+    el.hidden = false;
+    var input = field && $('lightbox-fields').querySelector('[data-field="' + field + '"]');
+    if (input) input.focus();
+  }
+
+  function draftValues() {
+    var values = {};
+    Array.prototype.forEach.call($('lightbox-fields').querySelectorAll('[data-field]'), function (input) {
+      values[input.getAttribute('data-field')] = input.value.trim();
+    });
+    return values;
+  }
+
+  // Move past the current draft, whether it was added or cancelled.
+  function nextDraft() {
+    var d = state.draft;
+    var item = d.queue.shift();
+    if (item) URL.revokeObjectURL(item.url);
+    if (d.queue.length) { renderLightbox(); return; }
+    state.draft = null;
+    setStatus(d.added
+      ? d.added + ' work' + (d.added === 1 ? '' : 's') + ' added'
+      : 'Upload cancelled — nothing was added');
+    renderLightbox();
+  }
+
+  function discardDrafts() {
+    if (!state.draft) return;
+    state.draft.queue.forEach(function (item) { URL.revokeObjectURL(item.url); });
+    state.draft = null;
+  }
+
+  function addDraft() {
+    var d = state.draft;
+    if (!d || !d.queue.length) return;
+    var item = d.queue[0];
+    var values = draftValues();
+
+    if (!values.series) {
+      draftError('Enter a series. It decides which filter the work appears under.', 'series');
+      return;
+    }
+    if (values.year && !/^[0-9]{4}$/.test(values.year)) {
+      draftError('Year must be four digits, for example 2025.', 'year');
+      return;
+    }
+
+    $('lb-draft-error').hidden = true;
+    setDraftPending(true);
+    setStatus('Uploading…');
+    window.NBStudio.createArtworkTransaction(contentApi, state.works, {
+      id: uniqueId(),
+      file: item.file,
+      blob: item.r.blob,
+      width: item.r.width,
+      height: item.r.height,
+      title: values.title,
+      year: values.year ? Number(values.year) : null,
+      series: values.series,
+      medium: values.medium,
+      dimensions: values.dims,
+      sortOrder: window.NBStudio.nextSortOrder(state.artworkRows)
+    }).then(function (outcome) {
+      if (!outcome.ok) throw outcome.error;
+      d.added += 1;
+      return loadRemoteContent();
+    }).then(function () {
+      nextDraft();
+    }).catch(function (error) {
+      setDraftPending(false);
+      setStatus('The work could not be added.');
+      draftError((error && error.message) || 'The work could not be added. Try again.');
+    });
+  }
+
   function renderLightbox() {
     var box = $('lightbox');
+
+    if (state.draft && !state.studio) discardDrafts();
+    if (state.draft) { renderDraft(); return; }
+
     var w = currentWork();
 
     if (!w) {
@@ -517,14 +645,9 @@
     var edit = $('lightbox-edit');
     edit.hidden = !state.studio;
     if (state.studio) {
-      $('lightbox-fields').innerHTML = LB_FIELDS.map(function (f) {
-        var val = w[f.key] == null ? '' : String(w[f.key]);
-        return '<label class="field">' +
-                 '<span class="field__label">' + esc(f.label) + '</span>' +
-                 '<input class="field__input" type="text" data-field="' + esc(f.key) +
-                   '" value="' + esc(val) + '">' +
-               '</label>';
-      }).join('');
+      setEditMode(false);
+      fillSeriesOptions();
+      $('lightbox-fields').innerHTML = fieldsHtml(w, false);
     }
   }
 
@@ -544,11 +667,11 @@
     $('studio-toggle').textContent = on ? 'Studio — on' : 'Studio';
 
     $('studio-status').textContent = state.status ||
-      (drag ? 'Drag any work to reorder · click a work to edit' : 'Clear the filters to reorder');
+      (drag ? 'Drag any work to reorder · click a work to edit' : 'Clear the filter to reorder');
 
     $('studio-hint').textContent = drag
       ? 'Uploads keep each painting’s own proportions. Drag to rearrange, click a work to edit its details or replace the image.'
-      : 'Set both filters back to All to rearrange works.';
+      : 'Set the series filter back to All to rearrange works.';
 
     document.body.style.paddingBottom = on ? '64px' : '';
   }
@@ -648,35 +771,21 @@
         });
       }
 
-      var added = 0;
-      return done.reduce(function (chain, item) {
-        return chain.then(function () {
-          var id = uniqueId();
-          return window.NBStudio.createArtworkTransaction(contentApi, state.works, {
-            id: id,
-            file: item.file,
-            blob: item.r.blob,
-            width: item.r.width,
-            height: item.r.height,
-            title: titleFromFile(item.file.name),
-            year: new Date().getFullYear(),
-            series: 'Monsters',
-            medium: 'Oil on canvas',
-            dimensions: '',
-            sortOrder: window.NBStudio.nextSortOrder(state.artworkRows)
-          }).then(function (outcome) {
-            if (!outcome.ok) throw outcome.error;
-            added += 1;
-            return loadRemoteContent();
-          });
-        });
-      }, Promise.resolve()).then(function () {
-        setStatus(added + ' work' + (added === 1 ? '' : 's') + ' added — click one to edit it');
-        return true;
-      }).catch(function (error) {
-        setStatus((error && error.message) || 'An image could not be uploaded.');
-        return false;
+      // New works are not saved yet: each opens a details form first, and is
+      // only uploaded once its details are entered (see addDraft).
+      var items = done.map(function (item) {
+        return { file: item.file, r: item.r, url: URL.createObjectURL(item.r.blob) };
       });
+      if (state.draft) {
+        state.draft.queue = state.draft.queue.concat(items);
+        state.draft.total += items.length;
+      } else {
+        state.draft = { queue: items, total: items.length, added: 0, rendered: null };
+      }
+      state.lbId = null;
+      setStatus('Fill in the details to add ' + (state.draft.total > 1 ? 'each work' : 'the work'));
+      renderLightbox();
+      return true;
     });
   }
 
@@ -1007,14 +1116,12 @@
 
   function wire() {
     // filters
-    ['series-filters', 'year-filters'].forEach(function (id) {
-      $(id).addEventListener('click', function (e) {
-        var btn = e.target.closest('.filter');
-        if (!btn) return;
-        state[btn.getAttribute('data-filter')] = btn.getAttribute('data-value');
-        state.status = '';
-        render();
-      });
+    $('series-filters').addEventListener('click', function (e) {
+      var btn = e.target.closest('.filter');
+      if (!btn) return;
+      state.series = btn.getAttribute('data-value');
+      state.status = '';
+      render();
     });
 
     // open a work
@@ -1070,19 +1177,30 @@
     var box = $('lightbox');
     box.addEventListener('click', function (e) {
       if (e.target.closest('.lightbox__edit')) return;  // editing panel is not a close target
+      if (state.draft) return;  // a stray click must not throw away a half-filled form
       closeLightbox();
     });
 
     $('lightbox-fields').addEventListener('change', function (e) {
       var input = e.target.closest('[data-field]');
       var w = currentWork();
-      if (!input || !w) return;
+      if (state.draft || !input || !w) return;  // drafts save only on "Add work"
       var fields = {};
       fields[input.getAttribute('data-field')] = input.value;
       patch(w.id, fields, 'Saved');
     });
 
     $('lb-done').addEventListener('click', closeLightbox);
+
+    $('lb-draft-add').addEventListener('click', addDraft);
+    $('lb-draft-cancel').addEventListener('click', nextDraft);
+    // Enter in any field adds the work, as in an ordinary form.
+    $('lightbox-fields').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && state.draft && !$('lb-draft-add').disabled) {
+        e.preventDefault();
+        addDraft();
+      }
+    });
 
     $('lb-replace').addEventListener('click', function () {
       replaceId = state.lbId;
@@ -1205,6 +1323,7 @@
       if (!$('passgate').hidden) { closeGate(); return; }
       if (!$('passwordgate').hidden) { closePasswordGate(); return; }
       if (!$('managergate').hidden) { closeManager(); return; }
+      if (state.draft) return;  // only Cancel discards a new work
       if (state.lbId) closeLightbox();
     });
 

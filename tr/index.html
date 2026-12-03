@@ -16,7 +16,7 @@
 <link rel="alternate" hreflang="tr" href="https://nazlibelgin.com/tr/">
 <link rel="alternate" hreflang="ar" href="https://nazlibelgin.com/ar/">
 <link rel="alternate" hreflang="fr" href="https://nazlibelgin.com/fr/">
-<link rel="alternate" hreflang="x-default" href="https://nazlibelgin.com/">
+<link rel="alternate" hreflang="x-default" href="https://nazlibelgin.com/">
 <meta property="og:title" data-i18n-attr="content:meta.title" content="Nazlı Belgin — Çağdaş Ressam, Ankara">
 <meta property="og:description" data-i18n-attr="content:meta.description" content="Ankara&#39;da yaşayan çağdaş ressam. Nazlı Belgin (d. 1985, Tekirdağ) insanlık tarihinden, mitolojiden ve bilimden beslenen melez insan–hayvan figürleri resmediyor.">
 <meta property="og:type" content="website">
@@ -34,7 +34,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Karla:ital,wght@0,300;0,400;0,500;1,300;1,400&display=swap" rel="stylesheet">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" data-i18n-attr="href:fonts.arabic" href="data:text/css,">
-<link rel="stylesheet" href="/css/site.css?v=20261203-1">
+<link rel="stylesheet" href="/css/site.css?v=20261203-3">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -151,10 +151,6 @@
     <div class="filters__group">
       <span class="filters__label" data-i18n="work.seriesLabel">Seri</span>
       <div class="filters__set" id="series-filters"></div>
-    </div>
-    <div class="filters__group" id="year-group" hidden>
-      <span class="filters__label" data-i18n="work.yearLabel">Yıl</span>
-      <div class="filters__set" id="year-filters"></div>
     </div>
   </div>
 
@@ -455,8 +451,15 @@
   <div class="lightbox__stage" id="lightbox-stage"></div>
   <div class="lightbox__meta" id="lightbox-meta"></div>
   <div class="lightbox__edit" id="lightbox-edit" hidden>
+    <p class="lightbox__note" id="lb-draft-note" hidden></p>
     <div class="lightbox__fields" id="lightbox-fields"></div>
-    <div class="lightbox__actions">
+    <datalist id="series-options"></datalist>
+    <p class="lightbox__error" id="lb-draft-error" role="alert" hidden></p>
+    <div class="lightbox__actions" id="lb-draft-actions" hidden>
+      <button class="btn btn--sm" type="button" id="lb-draft-cancel">Cancel</button>
+      <button class="btn btn--sm btn--solid lightbox__done" type="button" id="lb-draft-add">Add work</button>
+    </div>
+    <div class="lightbox__actions" id="lb-edit-actions">
       <button class="btn btn--sm" type="button" id="lb-replace">Replace image</button>
       <button class="btn btn--sm btn--danger" type="button" id="lb-delete">Delete work</button>
       <button class="btn btn--sm btn--solid lightbox__done" type="button" id="lb-done">Done</button>
@@ -466,7 +469,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0/dist/umd/supabase.min.js"></script>
 <script src="/js/supabase-config.js?v=20261203-1"></script>
-<script src="/js/content-model.js?v=20261203-1"></script>
+<script src="/js/content-model.js?v=20261203-2"></script>
 <script src="/js/content-api.js?v=20261203-1"></script>
 <script src="/js/contact.js?v=20261203-1"></script>
 <script src="/js/content-render.js?v=20261203-1"></script>
@@ -475,6 +478,6 @@
 <script src="/js/lang-switch.js?v=20261203-1"></script>
 <script src="/js/i18n-terms.js?v=20261203-1"></script>
 <script src="/js/nav-drawer.js?v=20261203-1"></script>
-<script src="/js/site.js?v=20261203-1"></script>
+<script src="/js/site.js?v=20261203-3"></script>
 </body>
 </html>

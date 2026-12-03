@@ -51,7 +51,7 @@
       id: row.id,
       title: text(row.title),
       year: row.year == null ? null : row.year,
-      series: text(row.series),
+      series: text(row.series).trim(),
       medium: text(row.medium),
       dims: text(row.dimensions),
       src: sourceFor(row, publicUrlFor),
@@ -148,7 +148,26 @@
       /[A-Z]/.test(value) && /[0-9]/.test(value) && /[^A-Za-z0-9]/.test(value);
   }
 
+  // The series filter row on the public page. The three established series
+  // keep their curated order; any series typed into the studio that is not
+  // one of them is appended after, alphabetically. A series with no works
+  // has no button. 'All' always leads.
+  var CURATED_SERIES = ['Monsters', 'Evolution', 'Stone Hills'];
+
+  function seriesOrder(works) {
+    var present = [];
+    (works || []).forEach(function (w) {
+      var s = w && typeof w.series === 'string' ? w.series.trim() : '';
+      if (s && present.indexOf(s) === -1) present.push(s);
+    });
+    var curated = CURATED_SERIES.filter(function (s) { return present.indexOf(s) !== -1; });
+    var added = present.filter(function (s) { return CURATED_SERIES.indexOf(s) === -1; })
+      .sort(function (a, b) { return a < b ? -1 : a > b ? 1 : 0; });
+    return ['All'].concat(curated, added);
+  }
+
   return {
+    seriesOrder: seriesOrder,
     escapeHtml: escapeHtml,
     normalizeArtwork: normalizeArtwork,
     normalizeMedia: normalizeMedia,
