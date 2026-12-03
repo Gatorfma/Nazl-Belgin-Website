@@ -78,3 +78,24 @@ test('drawer contact links are bidi-isolated', function () {
   assert.match(rule[1], /unicode-bidi:\s*isolate/);
   assert.match(rule[1], /direction:\s*ltr/);
 });
+
+// The language panel is positioned with inset-inline-end, which resolves
+// against the element's OWN direction. Forcing direction:ltr on it (a
+// leftover from when the selector was a horizontal EN · TR · AR strip) made
+// that resolve to physical right, so on /ar/ the button sat left and the
+// dropdown fell from the right. The items are stacked vertically now, so
+// there is nothing left for the override to fix.
+test('the language panel is not forced to ltr under rtl', function () {
+  var rule = /\[dir="rtl"\]\s+\.nav__langs\s*\{([^}]*)\}/.exec(css);
+  if (rule) {
+    assert.doesNotMatch(rule[1], /direction:\s*ltr/,
+      'direction:ltr on .nav__langs breaks its inset-inline-end anchoring');
+  }
+});
+
+test('the language panel anchors with a logical inset', function () {
+  var rule = /(^|\n)\.nav__langs \{([^}]*)\}/.exec(css.replace(/\r/g, ''));
+  assert.ok(rule, 'no .nav__langs rule found');
+  var all = css.match(/\.nav__langs \{[^}]*\}/g).join('\n');
+  assert.match(all, /inset-inline-end/);
+});

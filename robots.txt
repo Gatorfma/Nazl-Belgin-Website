@@ -13,8 +13,6 @@
 User-agent: *
 Disallow: /supabase/
 Disallow: /tools/
-Disallow: /docs/
-Disallow: /.claude/
 
 # AI training crawlers — blocked.
 #

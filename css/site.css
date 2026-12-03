@@ -1569,7 +1569,11 @@ textarea.field__input { resize: vertical; }
 }
 
 /* The language codes are Latin and must not reorder beside each other. */
-[dir="rtl"] .nav__langs {
+/* The language codes are Latin, but they are stacked vertically in the
+   dropdown, so there is no run to reorder. Forcing direction here would be
+   worse than useless: .nav__langs anchors itself with inset-inline-end, which
+   resolves against the element's OWN direction, so an ltr override pinned the
+   panel to the right while the button sat on the left. */
+[dir="rtl"] .nav__langs a {
   unicode-bidi: isolate;
-  direction: ltr;
 }

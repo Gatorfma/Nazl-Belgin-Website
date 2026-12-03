@@ -7,3 +7,8 @@ node_modules/
 .worktrees/
 supabase/.temp/
 supabase/functions/.env
+
+# Local tooling and assistant working files — not part of the published site.
+.claude/
+.superpowers/
+docs/superpowers/
